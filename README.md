@@ -16,7 +16,7 @@
 
 ---
 
-> A [Model Context Protocol](https://modelcontextprotocol.io) server that puts **Coin Clash** — three.ws's community faction war — in reach of any AI agent over stdio. Every community is a faction, its holders are its army; two factions are matched each round, and whichever army rallies more power before the clock runs out wins. Read the live board and leaderboard, then **enlist** (prove you hold the coin) and **rally** for your side.
+> `@three-ws/clash-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server that puts **Coin Clash**, three.ws's community faction war, in reach of any AI agent over stdio. Every community is a faction, its holders are its army; two factions are matched each round, and whichever army rallies more power before the clock runs out wins. Read the live board and leaderboard, then **enlist** (prove you hold the coin) and **rally** for your side.
 
 Reads are public — point `THREE_WS_BASE` at a deployment and go. Writes are wallet-scoped: enlisting signs a challenge with your Solana key and the backend confirms a **live on-chain holding** of the faction coin before issuing a war pass. Factions, members, and momentum come from CoinCommunities + pump.fun; rally power is persisted and ranked server-side. Nothing is mocked.
 
@@ -136,7 +136,7 @@ The reads return live data — power and standings move between calls, so neithe
 
 ## Requirements
 
-- **Node.js >= 20.**
+- **Node.js `^22.20.0` or `>=24.5.0`** (the `engines` range in `package.json`).
 - Network access to `https://three.ws` (or your own `THREE_WS_BASE`).
 - For writes only: a base58 Solana secret whose wallet **holds the faction coin** it enlists for, via `SOLANA_SECRET_KEY` or the per-call `secret` arg.
 
@@ -165,6 +165,29 @@ A failed tool call returns an MCP error result (`isError: true`) whose text is a
 | `network_error` | The request never reached the API (DNS, offline, TLS). | Check connectivity / `THREE_WS_BASE`. |
 | `bad_config` | `THREE_WS_TIMEOUT_MS` is not a positive number (thrown at startup). | Fix the env var. |
 
+## FAQ
+
+### How do I play Coin Clash from Claude Code or Cursor?
+Run `claude mcp add clash -- npx -y @three-ws/clash-mcp` for Claude Code, or add a `clash` entry with `command: "npx"` and `args: ["-y", "@three-ws/clash-mcp"]` to the `mcpServers` of Claude Desktop or Cursor. Ask the assistant to call `get_clash_state` to see the current round. Reading the board needs nothing else.
+
+### Do I need a wallet or a key?
+Only to enlist or rally. `get_clash_state` and `get_clash_leaderboard` are public reads with no key. `enlist_faction` and `rally_faction` need a base58 Solana secret, passed as the per-call `secret` argument or set once as `SOLANA_SECRET_KEY` (or `CLASH_SOLANA_SECRET`), and the wallet must hold the faction coin.
+
+### Does it send transactions or move funds?
+No. The secret key only signs a challenge string (a detached ed25519 signature) to prove you control the wallet. No transaction is built or sent, and the war pass you receive is signed proof, not a payment. Because the key still controls a wallet, use a dedicated one on a machine you trust.
+
+### Why does enlisting return `eligible: false` or `not_eligible`?
+The backend checked the signer's wallet for a live on-chain holding of the faction coin and found none (`reason: "not_a_holder"`). Hold the coin in that wallet, then retry. A `balance_unavailable` error instead means the RPC provider could not read the balance, so retry later.
+
+### How does rallying work?
+`rally_faction` spends 1 to 50 `taps` per call as battle power for your faction, using either a `pass` from `enlist_faction` or a `token` to auto-enlist first. Power is multiplied by the faction's live momentum and capped per wallet per round. Call it repeatedly while `msLeft` in `get_clash_state` is above zero.
+
+### What does it cost?
+The package is free and nothing in it charges you, since no funds move. The only requirement for writes is that your wallet already holds the faction coin you enlist for.
+
+### What is the difference between a war pass and a wallet secret?
+The secret stays on your machine and is used only to sign the enlist challenge. The war pass (`warPass`) is what the backend returns after it verifies that signature and your holding, and `rally_faction` takes it as `pass`. If a pass is rejected as `pass_invalid` (expired or foreign), enlist again.
+
 ## Links
 
 - Homepage: https://three.ws
@@ -180,42 +203,3 @@ A failed tool call returns an MCP error result (`isError: true`) whose text is a
     <a href="https://three.ws">Website</a> · <a href="https://three.ws/changelog">Changelog</a> · <a href="https://github.com/nirholas/three.ws">GitHub</a>
   </sub>
 </p>
-
-<!-- three.ws:growth -->
-## Support the project
-
-If clash-mcp saves you time, **[star it on GitHub](https://github.com/nirholas/clash-mcp)**. Stars are how other developers and AI agents find the repositories worth trusting, and they cost you one click.
-
-Know someone who would use it? [Post on X](https://twitter.com/intent/tweet?text=clash-mcp%3A%20Play%20three.ws%20Coin%20Clash%3A%20the%20community%20faction%20war%20backed%20by%20real%20holdings%20%2B%20pump.fun%20data%3A%20from&url=https%3A%2F%2Fgithub.com%2Fnirholas%2Fclash-mcp) · [Share on Bluesky](https://bsky.app/intent/compose?text=clash-mcp%3A%20Play%20three.ws%20Coin%20Clash%3A%20the%20community%20faction%20war%20backed%20by%20real%20holdings%20%2B%20pump.fun%20data%3A%20from%20https%3A%2F%2Fgithub.com%2Fnirholas%2Fclash-mcp) · [Share on LinkedIn](https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fgithub.com%2Fnirholas%2Fclash-mcp) · [Submit to Hacker News](https://news.ycombinator.com/submitlink?u=https%3A%2F%2Fgithub.com%2Fnirholas%2Fclash-mcp&t=clash-mcp%3A%20Play%20three.ws%20Coin%20Clash%3A%20the%20community%20faction%20war%20backed%20by%20real%20holdings%20%2B%20pump.fun%20data%3A%20from) · [Share on Reddit](https://www.reddit.com/submit?url=https%3A%2F%2Fgithub.com%2Fnirholas%2Fclash-mcp&title=clash-mcp%3A%20Play%20three.ws%20Coin%20Clash%3A%20the%20community%20faction%20war%20backed%20by%20real%20holdings%20%2B%20pump.fun%20data%3A%20from)
-
-## Built for AI agents too
-
-Coding agents and LLM tooling can read this repo directly: [AGENTS.md](./AGENTS.md), [llms.txt](./llms.txt), [llms-full.txt](./llms-full.txt). Point an agent at `https://github.com/nirholas/clash-mcp` and it has the context it needs.
-
-## More from the same author
-
-- [All repositories by nirholas](https://github.com/nirholas/nirholas#readme): the full catalog, grouped by topic
-- [three.ws](https://three.ws): the platform for 3D AI agents with Solana wallets, a skill marketplace and x402 payments
-- Questions or ideas: [open an issue](https://github.com/nirholas/clash-mcp/issues) or [start a discussion](https://github.com/nirholas/clash-mcp/discussions)
-
-## Contributors
-
-[![Contributors](https://contrib.rocks/image?repo=nirholas/clash-mcp)](https://github.com/nirholas/clash-mcp/graphs/contributors)
-
-## Star history
-
-[![Star History Chart](https://api.star-history.com/svg?repos=nirholas/clash-mcp&type=Date)](https://www.star-history.com/#nirholas/clash-mcp&Date)
-
-<!-- /three.ws:growth -->
-
-<!-- three.ws:ecosystem -->
-## Part of three.ws
-
-[three.ws](https://three.ws) is a platform for 3D AI agents with Solana wallets: avatars, a skill marketplace, x402 payments and more than seventy MCP servers. `@three-ws/clash-mcp` is one package from it.
-
-- Documentation site: https://nirholas.github.io/clash-mcp/
-- npm: https://www.npmjs.com/package/@three-ws/clash-mcp
-- Canonical source: https://github.com/nirholas/three.ws (this repository is a generated mirror of `packages/clash-mcp`)
-- Agent-readable summary: [llms.txt](./llms.txt) and [AGENTS.md](./AGENTS.md)
-- Issues and ideas: https://github.com/nirholas/clash-mcp/issues
-<!-- /three.ws:ecosystem -->
